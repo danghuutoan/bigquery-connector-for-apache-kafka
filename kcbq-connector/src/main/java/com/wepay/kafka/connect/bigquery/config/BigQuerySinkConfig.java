@@ -1501,12 +1501,6 @@ public class BigQuerySinkConfig extends AbstractConfig {
     return getBoolean(USE_AVRO_TEMPORAL_LOGICAL_TYPES_CONFIG);
   }
 
-  /**
-   * Determines if Debezium JSON logical types should be converted to BigQuery JSON.
-   *
-   * @return {@code true} if Debezium JSON logical types should be converted to BigQuery JSON,
-   *     {@code false} otherwise.
-   */
   public boolean getShouldUseDebeziumJsonLogicalType() {
     return getBoolean(USE_DEBEZIUM_JSON_LOGICAL_TYPE_CONFIG);
   }

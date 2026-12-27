@@ -216,9 +216,7 @@ public class DebeziumLogicalConverters {
     }
   }
 
-  /** Class for converting Debezium JSON logical types to BigQuery JSON. */
   public static class JsonConverter extends LogicalTypeConverter {
-    /** Create a new JsonConverter. */
     public JsonConverter() {
       super(Json.LOGICAL_NAME, Schema.Type.STRING, LegacySQLTypeName.JSON);
     }
