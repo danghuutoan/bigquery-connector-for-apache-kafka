@@ -114,6 +114,9 @@ public class MergeBatchesTest {
 
     flush(otherTable);
     assertThat(mergeBatches.latestOffsets().get(originalTopicPartition).offset()).isEqualTo(50L);
+
+    flush(intermediateTable);
+    assertThat(mergeBatches.latestOffsets().get(originalTopicPartition).offset()).isEqualTo(52L);
   }
 
   private SinkRecord routedRecord(long originalOffset) {

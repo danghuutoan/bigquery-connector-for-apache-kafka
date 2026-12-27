@@ -374,7 +374,8 @@ public class MergeBatches {
     }
 
     synchronized (offsets) {
-      offsets.putAll(batch.offsets());
+      // Tables may finish merging out of order, so never move an offset backwards
+      batch.offsets().forEach((tp, offset) -> offsets.merge(tp, offset, Math::max));
     }
   }
 
