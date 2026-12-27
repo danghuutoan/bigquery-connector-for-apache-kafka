@@ -105,6 +105,17 @@ public class MergeBatchesTest {
     assertThat(offsets.get(topicPartition).offset()).isEqualTo(6L);
   }
 
+  @Test
+  public void latestOffsetsDoNotPassUnmergedRecordsInAnotherTable() {
+    TableId otherTable = mergeBatches.intermediateTableFor(TableId.of("ds1", "other_table"));
+    TopicPartition originalTopicPartition = new TopicPartition(ORIGINAL_TOPIC, ORIGINAL_PARTITION);
+    writeRecord(intermediateTable, routedRecord(50L));
+    writeRecord(otherTable, routedRecord(51L));
+
+    flush(otherTable);
+    assertThat(mergeBatches.latestOffsets().get(originalTopicPartition).offset()).isEqualTo(50L);
+  }
+
   private SinkRecord routedRecord(long originalOffset) {
     return new SinkRecord(
         ROUTED_TOPIC,
@@ -123,13 +134,19 @@ public class MergeBatchesTest {
   }
 
   private void flushRecord(SinkRecord record) {
-    Map<String, Object> convertedRecord = new HashMap<>();
-    mergeBatches.addToBatch(record, intermediateTable, convertedRecord);
-    mergeBatches.onRowWrites(
-        intermediateTable, List.of(InsertAllRequest.RowToInsert.of(convertedRecord)));
+    writeRecord(intermediateTable, record);
+    flush(intermediateTable);
+  }
 
-    int batchNumber = mergeBatches.incrementBatch(intermediateTable);
-    assertThat(mergeBatches.prepareToFlush(intermediateTable, batchNumber)).isTrue();
-    mergeBatches.recordSuccessfulFlush(intermediateTable, batchNumber);
+  private void writeRecord(TableId table, SinkRecord record) {
+    Map<String, Object> convertedRecord = new HashMap<>();
+    mergeBatches.addToBatch(record, table, convertedRecord);
+    mergeBatches.onRowWrites(table, List.of(InsertAllRequest.RowToInsert.of(convertedRecord)));
+  }
+
+  private void flush(TableId table) {
+    int batchNumber = mergeBatches.incrementBatch(table);
+    assertThat(mergeBatches.prepareToFlush(table, batchNumber)).isTrue();
+    mergeBatches.recordSuccessfulFlush(table, batchNumber);
   }
 }

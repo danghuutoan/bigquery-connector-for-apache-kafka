@@ -36,6 +36,7 @@ import com.wepay.kafka.connect.bigquery.exception.ExpectedInterruptException;
 import com.wepay.kafka.connect.bigquery.utils.FieldNameSanitizer;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -88,11 +89,32 @@ public class MergeBatches {
    */
   public Map<TopicPartition, OffsetAndMetadata> latestOffsets() {
     synchronized (offsets) {
-      return offsets.entrySet().stream()
+      return committableOffsets(offsets).entrySet().stream()
           .collect(
               Collectors.toMap(
                   Map.Entry::getKey, entry -> new OffsetAndMetadata(entry.getValue())));
     }
+  }
+
+  /**
+   * Batches are merged independently per table, but an SMT may route records from one source
+   * partition to several tables. Never go past a record that is still waiting to be merged.
+   */
+  private Map<TopicPartition, Long> committableOffsets(Map<TopicPartition, Long> mergedOffsets) {
+    Map<TopicPartition, Long> committable = new HashMap<>(mergedOffsets);
+
+    // Batches are removed once they are merged
+    List<Batch> unmergedBatches =
+        batches.values().stream()
+            .flatMap(tableBatches -> tableBatches.values().stream())
+            .collect(Collectors.toList());
+
+    for (Batch batch : unmergedBatches) {
+      batch.lowestUnmergedOffsets.forEach(
+          (tp, lowestUnmerged) ->
+              committable.computeIfPresent(tp, (k, merged) -> Math.min(merged, lowestUnmerged)));
+    }
+    return committable;
   }
 
   /**
@@ -364,11 +386,13 @@ public class MergeBatches {
     private final AtomicLong pending;
     private final AtomicLong total;
     private final Map<TopicPartition, Long> offsets;
+    private final Map<TopicPartition, Long> lowestUnmergedOffsets;
 
     public Batch() {
       this.total = new AtomicLong();
       this.pending = new AtomicLong();
       this.offsets = new HashMap<>();
+      this.lowestUnmergedOffsets = new ConcurrentHashMap<>();
     }
 
     public long pending() {
@@ -387,8 +411,11 @@ public class MergeBatches {
       // KIP-793: preCommit must report the pre-transformation topic, partition, and offset.
       // Topic-mutating SMTs such as RegexRouter change SinkRecord.topic(), so using the
       // transformed coordinates would prevent Kafka Connect from committing consumed records.
+      TopicPartition tp =
+          new TopicPartition(record.originalTopic(), record.originalKafkaPartition());
+      lowestUnmergedOffsets.merge(tp, record.originalKafkaOffset(), Math::min);
       offsets.put(
-          new TopicPartition(record.originalTopic(), record.originalKafkaPartition()),
+          tp,
           // Use the offset of the record plus one here since that'll be the offset that we'll
           // resume at if/when this record is the last-committed record and then the task is
           // restarted
