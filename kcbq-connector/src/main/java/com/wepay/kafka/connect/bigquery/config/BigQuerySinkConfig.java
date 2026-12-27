@@ -243,12 +243,6 @@ public class BigQuerySinkConfig extends AbstractConfig {
   public static final String CONVERT_DEBEZIUM_TIMESTAMP_TO_INTEGER_CONFIG =
       "convertDebeziumTimestampToInteger";
 
-  /**
-   * Controls whether Debezium {@code io.debezium.data.Json} fields are converted to BigQuery JSON
-   * rather than being left as STRING. Disabled by default to preserve existing table schemas;
-   * enabling this for a topic whose BigQuery table already has these fields as STRING will require
-   * a manual schema migration, since BigQuery does not support in-place column type changes.
-   */
   public static final String USE_DEBEZIUM_JSON_LOGICAL_TYPE_CONFIG = "useDebeziumJsonLogicalType";
 
   /**
